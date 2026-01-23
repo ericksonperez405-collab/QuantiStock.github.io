@@ -1,0 +1,93 @@
+name: CI — Build QuantiStock (onefile)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Build on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ['3.10']
+    env:
+      APP_NAME: QuantiStock
+
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: ${{ matrix.python }}
+
+    - name: Show runner info
+      run: |
+        uname -a || ver
+        python --version
+      shell: bash
+
+    - name: Install requirements (Linux / macOS)
+      if: runner.os != 'Windows'
+      run: |
+        python -m venv .venv
+        source .venv/bin/activate
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+      shell: bash
+
+    - name: Install requirements (Windows)
+      if: runner.os == 'Windows'
+      run: |
+        python -m venv .venv
+        call .venv\Scripts\activate.bat
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+      shell: cmd
+
+    - name: Build (Linux)
+      if: runner.os == 'Linux'
+      run: |
+        chmod +x build_linux.sh
+        source .venv/bin/activate
+        ./build_linux.sh
+      shell: bash
+
+    - name: Build (macOS)
+      if: runner.os == 'macOS'
+      run: |
+        chmod +x build_mac.sh
+        source .venv/bin/activate
+        ./build_mac.sh
+      shell: bash
+
+    - name: Build (Windows)
+      if: runner.os == 'Windows'
+      run: |
+        call .venv\Scripts\activate.bat
+        build_windows.bat
+      shell: cmd
+
+    - name: Collect artifacts (release/dist)
+      run: |
+        echo "Artifacts present:"
+        ls -la release || true
+        ls -la dist || true
+      shell: bash
+
+    - name: Upload artifacts
+      uses: actions/upload-artifact@v4
+      with:
+        name: QuantiStock-${{ matrix.os }}-${{ github.run_id }}
+        path: |
+          release/**
+          dist/**
+          *.exe
+          *.zip
+          EE_TechService* || true
